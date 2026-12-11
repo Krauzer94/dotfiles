@@ -18,7 +18,7 @@ installs_base() {
         steamos)
             flatpak uninstall --all -y
             ;;
-        ubuntu)
+        ubuntu|debian)
             sudo apt install -y "${PKGS[@]}"
             ;;
         *)
@@ -55,7 +55,7 @@ remaining_apps() {
         steamdeck)
             installs_common
             ;;
-        ubuntu)
+        ubuntu|debian)
             installs_specific
             ;;
         *)
@@ -103,13 +103,28 @@ installs_specific() {
 
     # Main packages to install
     local PAKGS=( mangohud steam ufw )
+    local EXTRA=( extrepo pkexec )
+    local NVDRV=( linux-headers-amd64 nvidia-open )
+
+    # Shared bootstrap routine
+    shared_bootstrap() {
+        sudo dpkg --add-architecture i386 && sudo apt update
+        sudo apt install -y "${PAKGS[@]}"
+        sudo ufw enable
+    }
 
     # Install based on distro
     case "$DISTRO" in
         ubuntu)
-            sudo dpkg --add-architecture i386 && sudo apt update
-            sudo apt install -y "${PAKGS[@]}"
-            sudo ufw enable
+            shared_bootstrap
+            ;;
+        debian)
+            sudo sed -i.bak -E '/^deb(-src)? / s/$/ contrib non-free/' /etc/apt/sources.list
+            shared_bootstrap
+            sudo apt install -y "${EXTRA[@]}"
+            sudo extrepo enable nvidia-cuda
+            sudo apt update && sudo apt upgrade -y
+            sudo apt install -y "${NVDRV[@]}"
             ;;
         *)
             log "Unsupported system, operation failed"
